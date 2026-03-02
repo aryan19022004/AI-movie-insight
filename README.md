@@ -32,8 +32,8 @@ The application works out-of-the-box with **mock data falling back automatically
 # Optional: Get from https://www.themoviedb.org/documentation/api
 TMDB_API_KEY=your_tmdb_api_key
 
-# Optional (either one works)
-GEMINI_API_KEY=your_gemini_key
+
+
 OPENAI_API_KEY=your_openai_key
 ```
 
