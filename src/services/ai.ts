@@ -54,8 +54,15 @@ export async function getSentimentInsights(reviews: string[]): Promise<Sentiment
                 } catch (e) {
                     console.error("Failed to parse OpenAI response", e);
                 }
+            } else if (data.error && data.error.code === 'insufficient_quota') {
+                return {
+                    summary: "OpenAI API Error: You have exceeded your current quota. Please check your billing details.",
+                    classification: "Mixed"
+                };
+            } else {
+                console.error("OpenAI API returned an unexpected response:", JSON.stringify(data, null, 2));
             }
-            throw new Error("Invalid response from OpenAI API");
+            throw new Error(data.error?.message || "Invalid response from OpenAI API");
         }
 
         return {

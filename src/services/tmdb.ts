@@ -52,57 +52,86 @@ const getFallbackData = (imdbId: string): MovieDetails => {
 };
 
 export async function getMovieDetails(imdbId: string): Promise<MovieDetails> {
-    const apiKey = process.env.TMDB_API_KEY;
+    const tmdbKey = process.env.TMDB_API_KEY;
+    const omdbKey = process.env.OMDB_API_KEY;
 
-    if (!apiKey) {
-        console.warn("TMDB_API_KEY NOT FOUND. USING MOCK DATA instead.");
+    if (!tmdbKey && !omdbKey) {
+        console.warn("API KEYS NOT FOUND. USING MOCK DATA instead.");
         return getFallbackData(imdbId);
     }
 
     try {
-        // 1. Get TMDB ID from IMDb ID
-        const findRes = await fetch(
-            `https://api.themoviedb.org/3/find/${imdbId}?external_source=imdb_id&api_key=${apiKey}`
-        );
-        const findData = await findRes.json();
-        const movieResults = findData.movie_results;
+        let movieData: Partial<MovieDetails> = {};
 
-        if (!movieResults || movieResults.length === 0) {
-            throw new Error("Movie not found on TMDB");
+        // 1. Try OMDB First for fast, reliable data if key available
+        if (omdbKey) {
+            const omdbRes = await fetch(`https://www.omdbapi.com/?i=${imdbId}&apikey=${omdbKey}`);
+            const omdbData = await omdbRes.json();
+
+            if (omdbData.Response === "True") {
+                movieData = {
+                    id: imdbId,
+                    title: omdbData.Title,
+                    poster: omdbData.Poster !== "N/A" ? omdbData.Poster : 'https://placehold.co/500x750/1a1a1a/ffffff?text=Poster+Not+Found',
+                    releaseYear: omdbData.Year,
+                    rating: parseFloat(omdbData.imdbRating) || 0,
+                    plot: omdbData.Plot,
+                    cast: omdbData.Actors ? omdbData.Actors.split(', ').map((name: string) => ({ name, character: 'Unknown' })) : [],
+                    reviews: []
+                };
+            }
         }
 
-        const movie = movieResults[0];
-        const tmdbId = movie.id;
+        // 2. Try TMDB for reviews (and as a fallback if OMDB didn't work)
+        if (tmdbKey) {
+            try {
+                const findRes = await fetch(
+                    `https://api.themoviedb.org/3/find/${imdbId}?external_source=imdb_id&api_key=${tmdbKey}`
+                );
+                const findData = await findRes.json();
+                const movieResults = findData.movie_results;
 
-        // 2. Get Credits
-        const creditsRes = await fetch(
-            `https://api.themoviedb.org/3/movie/${tmdbId}/credits?api_key=${apiKey}`
-        );
-        const creditsData = await creditsRes.json();
-        const cast = creditsData.cast ? creditsData.cast.slice(0, 5).map((c: any) => ({
-            name: c.name,
-            character: c.character
-        })) : [];
+                if (movieResults && movieResults.length > 0) {
+                    const movie = movieResults[0];
+                    const tmdbId = movie.id;
 
-        // 3. Get Reviews
-        const reviewsRes = await fetch(
-            `https://api.themoviedb.org/3/movie/${tmdbId}/reviews?api_key=${apiKey}`
-        );
-        const reviewsData = await reviewsRes.json();
-        const reviews = reviewsData.results ? reviewsData.results.slice(0, 10).map((r: any) => r.content) : [];
+                    // Only fill missing data if OMDB failed
+                    if (!movieData.title) {
+                        movieData.id = imdbId;
+                        movieData.title = movie.title || movie.original_title;
+                        movieData.poster = movie.poster_path ? `https://image.tmdb.org/t/p/w500${movie.poster_path}` : 'https://placehold.co/500x750/1a1a1a/ffffff?text=Poster+Not+Found';
+                        movieData.releaseYear = movie.release_date ? movie.release_date.split('-')[0] : 'Unknown';
+                        movieData.rating = movie.vote_average || 0;
+                        movieData.plot = movie.overview || 'No plot summary available.';
 
-        return {
-            id: imdbId,
-            title: movie.title || movie.original_title,
-            poster: movie.poster_path ? `https://image.tmdb.org/t/p/w500${movie.poster_path}` : 'https://placehold.co/500x750/1a1a1a/ffffff?text=Poster+Not+Found',
-            releaseYear: movie.release_date ? movie.release_date.split('-')[0] : 'Unknown',
-            rating: movie.vote_average || 0,
-            plot: movie.overview || 'No plot summary available.',
-            cast,
-            reviews
-        };
+                        const creditsRes = await fetch(`https://api.themoviedb.org/3/movie/${tmdbId}/credits?api_key=${tmdbKey}`);
+                        const creditsData = await creditsRes.json();
+                        movieData.cast = creditsData.cast ? creditsData.cast.slice(0, 5).map((c: any) => ({ name: c.name, character: c.character })) : [];
+                    }
+
+                    // Always try to get reviews from TMDB since OMDB doesn't have them
+                    const reviewsRes = await fetch(`https://api.themoviedb.org/3/movie/${tmdbId}/reviews?api_key=${tmdbKey}`);
+                    const reviewsData = await reviewsRes.json();
+                    movieData.reviews = reviewsData.results ? reviewsData.results.slice(0, 10).map((r: any) => r.content) : [];
+                }
+            } catch (tmdbErr) {
+                console.error("TMDB fetch failed (maybe timeout), proceeding with what we have.", tmdbErr);
+            }
+        }
+
+        // 3. Fallback reviews if TMDB failed/timed out
+        if (!movieData.reviews || movieData.reviews.length === 0) {
+            movieData.reviews = getFallbackData(imdbId).reviews;
+        }
+
+        if (!movieData.title) {
+            throw new Error("Movie not found on OMDB or TMDB");
+        }
+
+        return movieData as MovieDetails;
+
     } catch (error) {
-        console.error("TMDB API Error, falling back to mock data", error);
+        console.error("Movie API Error, falling back to mock data", error);
         return getFallbackData(imdbId);
     }
 }

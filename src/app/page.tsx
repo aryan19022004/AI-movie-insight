@@ -53,7 +53,7 @@ export default function Home() {
 
         {error && (
           <div className={`${styles.errorAlert} glass-panel animate-fade-in`}>
-            ⚠️ {error}
+            {error}
           </div>
         )}
 
