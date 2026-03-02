@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# IMDb Movie Insights App
 
-## Getting Started
+A web application that takes an IMDb movie ID (e.g., `tt0133093`) and presents a sleek, modern, glassmorphism-inspired UI with the movie's metadata (poster, cast, release year, rating, plot) and an AI-generated summary of audience sentiment.
 
-First, run the development server:
+## Core Features
+- Lookup IMDb ID to retrieve real movie data (via TMDB).
+- Display a beautifully styled, responsive UI in dark-mode.
+- Leverage AI (mocked or real via configurable API keys) to summarize audience sentiment.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## 🚀 Setup Instructions
+
+### Prerequisites
+- Node.js 18+
+- npm (Node Package Manager)
+
+### Installation
+1. Clone or download this project to your local machine.
+2. Navigate to the project directory:
+   ```bash
+   cd movie-insights
+   ```
+3. Install dependencies:
+   ```bash
+   npm install
+   ```
+
+### Configuration (Optional)
+The application works out-of-the-box with **mock data falling back automatically** if API keys are missing. For real data, create a `.env.local` file at the root:
+```env
+# Optional: Get from https://www.themoviedb.org/documentation/api
+TMDB_API_KEY=your_tmdb_api_key
+
+# Optional (either one works)
+GEMINI_API_KEY=your_gemini_key
+OPENAI_API_KEY=your_openai_key
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Running the App
+Start the development server:
+```bash
+npm run dev
+```
+Open [http://localhost:3000](http://localhost:3000) with your browser.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Testing
+To run the Jest unit tests:
+```bash
+npm test
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+## 🛠️ Tech Stack & Rationale
 
-To learn more about Next.js, take a look at the following resources:
+- **Framework**: **Next.js (App Router)** & **React 19**
+  - *Rationale*: Aligns with the company's focus on scalable web apps. Next.js provides built-in API routes (`/api/movie`), removing the need to spin up a separate Express/Node.js backend, reducing structural overhead.
+- **Styling**: **Vanilla CSS (CSS Modules)**
+  - *Rationale*: Kept raw CSS design specifically to satisfy the prompt's condition while focusing on modern best practices (CSS variables, responsive media queries, backdrop-filters for glassmorphism). It guarantees high performance, modularity, and no global pollution.
+- **Backend Integrations**: **TMDB API & Mock Services**
+  - *Rationale*: The IMDb direct API ecosystem is either paid or difficult to access cleanly without scraping; TMDB provides an official `/find/{imdb_id}` endpoint that seamlessly links IMDb IDs with cast and reviews.
+- **Testing**: **Jest**
+  - *Rationale*: The industry-standard testing framework for Node.js and React environments suitable for asserting core data-transformation business logic.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 📌 Assumptions & Constraints
+1. **API Keys Not Provided Initially**: To ensure the project builds and functions without user friction, the backend services gracefully fall back to a rich set of dummy mock data if `.env` keys are missing or invalid.
+2. **Review Data Limitation**: To ensure fast AI generation times and to respect token limits, a limited sample size of up to 10 reviews is sent to the AI service rather than entire web-page scrapes.
+3. **Vanilla CSS Requirement**: Tailwind was avoided. Complex animations and UI layouts are written natively with clean, semantic markup.
